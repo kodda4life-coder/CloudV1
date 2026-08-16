@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apps</title>
+<link rel="stylesheet" href="shared.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: auto !important; height: auto !important; margin: 0; padding: 0; background: transparent !important; }
+body { min-height: 100vh; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: rgba(0,0,0,0.15) !important; backdrop-filter: blur(12px) saturate(1.6) !important; padding: 32px; }
+.dashboard-wrap { max-width: 1100px; margin: 0 auto; }
+.search-wrapper { display: flex; align-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 40px; padding: 8px 20px; max-width: 340px; transition: all 0.2s ease; margin-bottom: 24px; }
+.search-wrapper:focus-within { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); }
+.search-wrapper i { color: rgba(255,255,255,0.5); font-size: 16px; margin-right: 12px; }
+.search-wrapper input { flex: 1; background: none; border: none; outline: none; color: #fff; font-size: 14px; font-family: inherit; height: 32px; }
+.search-wrapper input::placeholder { color: rgba(255,255,255,0.4); }
+.tags-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+.tag-chip { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.04); border-radius: 30px; padding: 6px 16px; color: rgba(255,255,255,0.8); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s ease; }
+.tag-chip:hover { background: rgba(255,255,255,0.12); color: #fff; transform: translateY(-1px); }
+.section-divider { width: 100%; height: 1px; background: rgba(255,255,255,0.08); margin-bottom: 16px; }
+.section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.section-header i { color: #fff; font-size: 20px; }
+.section-header h2 { font-size: 22px; font-weight: 600; color: #fff; letter-spacing: -0.3px; }
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; }
+.app-card { position: relative; aspect-ratio: 1/1; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease; animation: fadeIn 0.3s ease forwards; opacity: 0; transform: scale(0.95); padding: 0; }
+@keyframes fadeIn { to { opacity: 1; transform: scale(1); } }
+.app-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.15); box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+.app-icon { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; margin: 0; background: transparent; }
+.app-icon img { width: 55%; height: 55%; object-fit: contain; border-radius: 0; }
+.app-icon .fallback { width: 100%; height: 100%; background: linear-gradient(135deg, var(--accent), #a855f7); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: white; text-transform: uppercase; border-radius: 12px; }
+.no-results { text-align: center; padding: 40px; color: rgba(255,255,255,0.5); font-size: 16px; grid-column: 1 / -1; }
+
+.navbar-right {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 1000;
+    padding: 15px 10px;
+    border-radius: 60px;
+    gap: 20px;
+}
+.navbar-right::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #1f34347d;
+    border-radius: 8px;
+    z-index: -1;
+}
+.navbar-right a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-decoration: none;
+    color: white;
+    font-size: 1.2rem;
+    font-weight: 500;
+    transition: transform 0.3s ease, color 0.3s ease, opacity 0.3s ease;
+    padding: 12px;
+    border-radius: 8px;
+    width: 60px;
+    height: 60px;
+    box-sizing: border-box;
+}
+.navbar-right img {
+    width: 32px;
+    height: 32px;
+    filter: invert(1);
+    transition: filter 0.3s ease;
+    cursor: pointer;
+}
+.navbar-right img:hover {
+    cursor: pointer;
+    filter: invert(0.7);
+}
+.navbar-right .label {
+    position: absolute;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(43, 43, 43, 1.272);
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    white-space: nowrap;
+}
+.navbar-right a:hover .label {
+    opacity: 1;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) { body { padding: 16px; } .search-wrapper { max-width: 100%; } }
+</style>
+</head>
+<body>
+
+<div class="dashboard-wrap">
+  <div class="search-wrapper">
+    <i class="fas fa-search"></i>
+    <input id="search" type="text" placeholder="Search apps..." oninput="filterApps(this.value)" autocomplete="off" />
+  </div>
+
+  <div class="tags-container">
+    <div class="tag-chip">Social</div>
+    <div class="tag-chip">Streaming</div>
+    <div class="tag-chip">Music</div>
+    <div class="tag-chip">Gaming</div>
+    <div class="tag-chip">Productivity</div>
+    <div class="tag-chip">Communication</div>
+    <div class="tag-chip">Development</div>
+  </div>
+
+  <div class="section-divider"></div>
+  <div class="section-header">
+    <i class="fas fa-thumbtack"></i>
+    <h2>Pinned Apps</h2>
+  </div>
+
+  <div class="app-grid" id="app-grid"></div>
+</div>
+
+<script>
+function getIconUrl(domain) { return `https://icon.horse/icon/${domain}`; }
+
+// ─── UPDATED APP LIST: removed shopping & chatting, but kept Snapchat ──
+const apps = [
+  // Entertainment / Video
+  { name: "YouTube", url: "https://www.youtube.com", domain: "youtube.com" },
+  { name: "Netflix", url: "https://www.netflix.com", domain: "netflix.com" },
+  { name: "Hulu", url: "https://www.hulu.com", domain: "hulu.com" },
+  // Music
+  { name: "Spotify", url: "https://open.spotify.com", domain: "spotify.com" },
+  { name: "Apple Music", url: "https://music.apple.com", domain: "music.apple.com" },
+  // Gaming
+  { name: "Crazy Games", url: "https://www.crazygames.com", domain: "crazygames.com" },
+  { name: "Poki Games", url: "https://poki.com", domain: "poki.com" },
+  // Development
+  { name: "GitHub", url: "https://github.com", domain: "github.com" },
+  // Snapchat (kept)
+  { name: "Snapchat", url: "https://www.snapchat.com", domain: "snapchat.com" }
+];
+
+// ─── OPEN APP IN A WINDOW (like games) ──────────────────────────────────
+function openApp(url, name) {
+    window.parent.postMessage({ type: 'localGame', url: url, title: name }, '*');
+}
+
+function filterList(q) {
+  if (!q) return apps;
+  return apps.filter(a => a.name.toLowerCase().includes(q.toLowerCase()));
+}
+
+function renderApps(list) {
+  var grid = document.getElementById('app-grid');
+  grid.innerHTML = '';
+  if (!list.length) {
+    grid.innerHTML = '<div class="no-results">✨ No apps found. Try a different search.</div>';
+    return;
+  }
+  list.forEach(function(app, idx) {
+    var card = document.createElement('div');
+    card.className = 'app-card';
+    card.title = app.name;
+    card.style.animationDelay = (idx * 0.02) + 's';
+
+    var iconWrap = document.createElement('div');
+    iconWrap.className = 'app-icon';
+
+    var img = document.createElement('img');
+    img.src = getIconUrl(app.domain);
+    img.alt = app.name;
+    img.onerror = function() {
+      this.onerror = null;
+      this.style.display = 'none';
+      var fallback = document.createElement('div');
+      fallback.className = 'fallback';
+      fallback.textContent = app.name.charAt(0).toUpperCase();
+      iconWrap.appendChild(fallback);
+    };
+    iconWrap.appendChild(img);
+
+    card.appendChild(iconWrap);
+    card.onclick = function() { openApp(app.url, app.name); };
+    grid.appendChild(card);
+  });
+}
+
+function filterApps(q) { renderApps(filterList(q)); }
+renderApps(apps);
+
+if (window.themeManager) window.themeManager.initTheme();
+window.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'themeChange' && e.data.theme && window.themeManager) {
+    window.themeManager.applyTheme(e.data.theme);
+  }
+});
+</script>
+
+<div class="navbar-right">
+    <a href="Truffled - Education.html"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48cGF0aCBkPSJNNTc1LjggMjU1LjVjMCAxOC0xNSAzMi4xLTMyIDMyLjFsLTMyIDAgLjcgMTYwLjJjMCAyLjctLjIgNS40LS41IDguMWwwIDE2LjJjMCAyMi4xLTE3LjkgNDAtNDAgNDBsLTE2IDBjLTEuMSAwLTIuMiAwLTMuMy0uMWMtMS40IC4xLTIuOCAuMS00LjIgLjFMNDE2IDUxMmwtMjQgMGMtMjIuMSAwLTQwLTE3LjktNDAtNDBsMC0yNCAwLTY0YzAtMTcuNy0xNC4zLTMyLTMyLTMybC02NCAwYy0xNy43IDAtMzIgMTQuMy0zMiAzMmwwIDY0IDAgMjRjMCAyMi4xLTE3LjkgNDAtNDAgNDBsLTI0IDAtMzEuOSAwYy0xLjUgMC0zLS4xLTQuNS0uMmMtMS4yIC4xLTIuNCAuMi0zLjYgLjJsLTE2IDBjLTIyLjEgMC00MC0xNy45LTQwLTQwbDAtMTEyYzAtLjkgMC0xLjkgLjEtMi44bDAtNjkuNy0zMiAwYy0xOCAwLTMyLTE0LTMyLTMyLjFjMC05IDMtMTcgMTAtMjRMMjY2LjQgOGM3LTcgMTUtOCAyMi04czE1IDIgMjEgN0w1NjQuOCAyMzEuNWM4IDcgMTIgMTUgMTEgMjR6Ii8+PC9zdmc+" alt="h"></a>
+    <a href="Oakridge High School.html"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNTEyIj48cGF0aCBkPSJNMTkyIDY0Qzg2IDY0IDAgMTUwIDAgMjU2Uzg2IDQ0OCAxOTIgNDQ4bDI1NiAwYzEwNiAwIDE5Mi04NiAxOTItMTkyczgtODYtMTkyLTE5MkwxOTIgNjR6TTQ5NiAxNjhhNDAgNDAgMCAxIDEgMCA4MCA0MCA0MCAwIDEgMSAwLTgwek0zOTIgMzA0YTQwIDQwIDAgMSAxIDgwIDAgNDAgNDAgMCAxIDEgLTgwIDB6TTE2OCAyMDBjMC0xMy4zIDEwLjctMjQgMjQtMjRzMjQgMTAuNyAyNCAyNGwwIDMyIDMyIDBjMTMuMyAwIDI0IDEwLjcgMjQgMjRzLTEwLjcgMjQtMjQgMjRsLTMyIDAgMCAzMmMwIDEzLjMtMTAuNyAyNC0yNCAyNHMtMjQtMTAuNy0yNC0yNGwwLTMyLTMyIDAtMC4wMDAwMDAxIDBjLTEzLjMgMC0yNC0xMC43LTI0LTI0czEwLjctMjQgMjQtMjRsMzIgMCAwLTMyeiIvPjwvc3ZnPg==" alt="g"></a>
+    <a href="Westbrook Academy.html"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNjQwIj48cGF0aCBkPSJNMjk2LjUgNjkuMkMzMTEuNCA2Mi4zIDMyOC42IDYyLjMgMzQzLjUgNjkuMkw1NjIuMSAxNzAuMkM1NzAuNiAxNzQuMSA1NzYgMTgyLjYgNTc2IDE5MkM1NzYgMjAxLjQgNTcwLjYgMjA5LjkgNTYyLjEgMjEzLjhMMzQzLjUgMzE0LjhDMzI4LjYgMzIxLjcgMzExLjQgMzIxLjcgMjk2LjUgMzE0LjhMNzcuOSAyMTMuOEM2OS40IDIwOS44IDY0IDIwMS4zIDY0IDE5MkM2NCAyODIuNyA2OS40IDE3NC4xIDc3LjkgMTcwLjJMMjk2LjUgNjkuMnpNMTEyLjEgMjgyLjRMMjc2LjQgMzU4LjNDMzA0LjEgMzcxLjEgMzM2IDM3MS4xIDM2My43IDM1OC4zTDUyOCAyODIuNEw1NjIuMSAyOTguMkM1NzAuNiAzMDIuMSA1NzYgMzEwLjYgNTc2IDMyMEM1NzYgMzI5LjQgNTcwLjYgMzM3LjkgNTYyLjEgMzQxLjhMMzQzLjUgNDQyLjhDMzI4LjYgNDQ5LjcgMzExLjQgNDQ5LjcgMjk2LjUgNDQyLjhMNzcuOSAzNDEuOEM2OS40IDMzNy44IDY0IDMyOS4zIDY0IDMyMEM2NCAzMTAuNyA2OS40IDMwMi4xIDc3LjkgMjk4LjJMMTEyIDI4Mi40ek03Ny45IDQyNi4yTDExMiA0MTAuNEwyNzYuMyA0ODYuM0MzMDQgNDk5LjEgMzM1LjkgNDk5LjEgMzYzLjYgNDg2LjNMNTI3LjkgNDEwLjRMNTYyIDQyNi4yQzU3MC41IDQzMC4xIDU3NS45IDQzOC42IDU3NS45IDQ0OEM1NzUuOSA0NTcuNCA1NzAuNSA0NjUuOSA1NjIgNDY5LjhMMzQzLjQgNTcwLjhDMzI4LjUgNTc3LjcgMzExLjMgNTc3LjcgMjk2LjQgNTcwLjhMNzcuOSA0NjkuOEM2OS40IDQ2NS44IDY0IDQ1Ny4zIDY0IDQ0OEM2NCA0MzguNyA2OS40IDQzMC4xIDc3LjkgNDI2LjJ6Ii8+PC9zdmc+" alt="a"></a>
+    <a href="https://discord.gg/upJQMqPrEg"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNTEyIj48cGF0aCBkPSJNNTI0LjUgNjkuOGExLjUgMS41IDAgMCAwIC0uOC0uN0E0ODUuMSA0ODUuMSAwIDAgMCA0MDQuMSAzMmExLjggMS44IDAgMCAwIC0xLjkgLjkgMzM3LjUgMzM3LjUgMCAwIDAgLTE0LjkgMzAuNiA0NDcuOCA0NDcuOCAwIDAgMCAtMTM0LjQgMCAzMDkuNSAzMDkuNSAwIDAgMCAtMTUuMS0zMC42IDEuOSAxLjkgMCAwIDAgLTEuOS0uOUE0ODMuNyA0ODMuNyAwIDAgMCAxMTYuMSA2OS4xYTEuNyAxLjcgMCAwIDAgLS44IC43QzM5LjEgMTgzLjcgMTguMiAyOTQuNyAyOC40IDQwNC40YTIgMiAwIDAgMCAuOCAxLjRBNDg3LjcgNDg3LjcgMCAwIDAgMTc2IDQ3OS45YTEuOSAxLjkgMCAwIDAgMi4xLS43QTM0OC4yIDM0OC4yIDAgMCAwIDIwOC4xIDQzMC40YTEuOSAxLjkgMCAwIDAgLTEtMi42IDMyMS4yIDMyMS4yIDAgMCAxIC00NS45LTIxLjkgMS45IDEuOSAwIDAgMSAtLjItMy4xYzMuMS0yLjMgNi4yLTQuNyA5LjEtNy4xYTEuOCAxLjggMCAwIDEgMS45LS4zYzk2LjIgNDMuOSAyMDAuNCA0My45IDI5NS41IDBhMS44IDEuOCAwIDAgMSAxLjkgLjJjMi45IDIuNCA2IDQuOSA5LjEgNy4yYTEuOSAxLjkgMCAwIDEgLS4yIDMuMSAzMDEuNCAzMDEuNCAwIDAgMSAtNDUuOSAyMS44IDEuOSAxLjkgMCAwIDAgLTEgMi42IDM5MS4xIDM5MS4xIDAgMCAwIDMwIDQ4LjggMS45IDEuOSAwIDAgMCAyLjEgLjdBNDg2IDQ4NiAwIDAgMCA2MTAuNyA0MDUuN2ExLjkgMS45IDAgMCAwIC44LTEuNEM2MjMuNyAyNzcuNiA1OTAuOSAxNjcuNSA1MjQuNSA2OS44ek0yMjIuNSAzMzcuNmMtMjkgMC01Mi44LTI2LjYtNTIuOC01OS4yUzE5My4xIDIxOS4xIDIyMi41IDIxOS4xYzI5LjcgMCA1My4zIDI2LjggNTIuOCA1OS4yQzI3NS4zIDMxMSAyNTEuOSAzMzcuNiAyMjIuNSAzMzcuNnptMTk1LjQgMGMtMjkgMC01Mi44LTI2LjYtNTIuOC01OS4yUzM4OC40IDIxOS4xIDQxNy45IDIxOS4xYzI5LjcgMCA1My4zIDI2LjggNTIuOCA1OS4yQzQ3MC43IDMxMSA0NDcuNSAzMzcuNiA0MTcuOSAzMzcuNnoiLz48L3N2Zz4=" alt="d"></a>
+</div>
+
+</body>
+</html>
