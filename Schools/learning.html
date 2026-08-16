@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cloud</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Inter", sans-serif; background: #000; color: #fff; user-select: none; }
+
+        #desktop {
+            position: relative; z-index: 1; width: 100vw; height: 100vh;
+            background: transparent !important; overflow: hidden;
+        }
+
+        #clock {
+            position: fixed; top: 24px; right: 32px; z-index: 9999;
+            text-align: right; pointer-events: none;
+        }
+        #clock .time { font-size: 28px; font-weight: 600; letter-spacing: 0.5px; color: #fff; text-shadow: 0 2px 24px rgba(0,0,0,0.8); }
+        #clock .date { font-size: 13px; font-weight: 400; color: rgba(255,255,255,0.8); text-shadow: 0 2px 16px rgba(0,0,0,0.8); margin-top: 2px; }
+
+        #window-container {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 80px;
+            z-index: 2; pointer-events: none;
+        }
+        #window-container .os-window {
+            position: absolute; min-width: 320px; min-height: 200px;
+            background: rgba(20,26,46,0.85); backdrop-filter: blur(40px) saturate(1.4);
+            border: 1px solid rgba(255,255,255,0.06); border-radius: 16px;
+            box-shadow: 0 20px 80px rgba(0,0,0,0.6);
+            display: flex; flex-direction: column; pointer-events: auto;
+            transition: opacity 0.3s cubic-bezier(0.34,1.2,0.64,1),
+                        transform 0.3s cubic-bezier(0.34,1.2,0.64,1),
+                        box-shadow 0.2s, border-color 0.2s;
+            z-index: 10; overflow: hidden;
+        }
+        .os-window.active { border-color: rgba(255,255,255,0.3); box-shadow: 0 20px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.1); }
+        .os-window.minimized { opacity: 0; pointer-events: none; transform: scale(0.92) translateY(10px); }
+        .os-window.fullscreen { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0 !important; z-index: 9999 !important; }
+        .os-window .titlebar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 12px; background: rgba(255,255,255,0.04);
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            flex-shrink: 0; cursor: grab; min-height: 40px;
+            border-radius: 16px 16px 0 0; user-select: none;
+        }
+        .os-window .titlebar:active { cursor: grabbing; }
+        .os-window .titlebar .title {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.7);
+        }
+        .os-window .titlebar .title i { font-size: 14px; opacity: 0.6; }
+        .os-window .titlebar .controls { display: flex; gap: 4px; }
+        .os-window .titlebar .controls button {
+            width: 26px; height: 26px; border: none; background: transparent;
+            border-radius: 6px; color: rgba(255,255,255,0.4); cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; transition: all 0.2s; font-family: inherit;
+        }
+        .os-window .titlebar .controls button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .os-window .titlebar .controls button.close:hover { background: rgba(255,80,80,0.2); color: #ff6b6b; }
+        .os-window .titlebar .controls button.fullscreen:hover { background: rgba(100,180,255,0.2); color: #64b4ff; }
+        .os-window .window-content { flex: 1; position: relative; overflow: hidden; border-radius: 0 0 16px 16px; }
+        .os-window .window-content iframe { width: 100%; height: 100%; border: none; background: transparent; }
+        .os-window .window-content .inner-html {
+            width: 100%; height: 100%; overflow-y: auto;
+            padding: 16px 20px; color: #fff;
+        }
+        .os-window .window-content .loading-overlay {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.2); backdrop-filter: blur(2px);
+            z-index: 5; transition: opacity 0.3s; pointer-events: none;
+        }
+        .os-window .window-content .loading-overlay.hidden { opacity: 0; }
+        .os-window .window-content .loading-overlay .spinner {
+            width: 28px; height: 28px;
+            border: 3px solid rgba(255,255,255,0.06);
+            border-top-color: #ffffff; border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #dock {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 76px;
+            z-index: 10000; display: flex; justify-content: center; align-items: center;
+            padding: 10px 70px; background: rgba(255,255,255,0.06);
+            backdrop-filter: blur(28px) saturate(1.4);
+            border-top: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 -4px 30px rgba(0,0,0,0.4);
+        }
+
+        .dock-center { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .dock-settings { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
+
+        .dock-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 10px 8px; width: 60px; height: 60px; border: none;
+            background: transparent; font-family: "Inter", sans-serif;
+            font-size: 10px; font-weight: 500; border-radius: 16px;
+            cursor: pointer; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1),
+                                background 0.25s ease, box-shadow 0.25s ease, color 0.25s;
+            position: relative; transform-origin: center bottom;
+            will-change: transform; z-index: 1; color: #fff; flex-shrink: 0;
+        }
+        .dock-btn i { font-size: 28px; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1); color: #fff; }
+        .dock-btn:hover { transform: scale(1.15) translateY(-4px); background: rgba(255,255,255,0.12); color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,0.3); z-index: 2; }
+        .dock-btn:hover i { transform: scale(1.1); }
+        .dock-btn:active { transform: scale(0.92); transition-duration: 0.05s; }
+
+        .dock-btn::after {
+            content: ''; position: absolute; bottom: 4px; left: 50%;
+            transform: translateX(-50%); width: 0; height: 3px;
+            background: transparent; border-radius: 3px;
+            transition: all 0.28s cubic-bezier(0.34,1.2,0.64,1);
+        }
+        .dock-btn.window-open::after { width: 18px; background: rgba(255,255,255,0.45); }
+        .dock-btn.window-open.active::after { background: #ffffff; box-shadow: 0 0 16px rgba(255,255,255,0.55); }
+        .dock-btn.minimized::after { width: 5px; height: 2px; bottom: 5px; }
+        .dock-btn[data-tooltip]::before {
+            content: attr(data-tooltip);
+            position: absolute; bottom: calc(100% + 10px); left: 50%;
+            transform: translateX(-50%) translateY(8px);
+            background: rgba(0,0,0,0.8); color: #fff;
+            padding: 4px 12px; border-radius: 6px;
+            font-size: 11px; font-weight: 500; white-space: nowrap;
+            opacity: 0; pointer-events: none;
+            transition: all 0.2s cubic-bezier(0.34,1.2,0.64,1);
+            backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.1);
+        }
+        .dock-btn[data-tooltip]:hover::before { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        .bg-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+        .bg-preset-btn {
+            width: 80px; height: 54px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.08);
+            background-size: cover; background-position: center; cursor: pointer;
+            transition: all 0.2s; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        }
+        .bg-preset-btn:hover { transform: scale(1.05); border-color: rgba(255,255,255,0.2); }
+        .bg-preset-btn.active { border-color: #ffffff; box-shadow: 0 0 20px rgba(255,255,255,0.3); }
+
+        .clock-format-btn.active { background: rgba(255,255,255,0.2) !important; border-color: rgba(255,255,255,0.4) !important; color: #ffffff !important; }
+
+        .cloak-preset.active { background: rgba(255,255,255,0.2) !important; border-color: rgba(255,255,255,0.4) !important; color: #ffffff !important; }
+
+        .toggle-switch {
+            width: 44px; height: 24px; background: rgba(255,255,255,0.1);
+            border-radius: 12px; position: relative; cursor: pointer;
+            transition: background 0.3s; border: 1px solid rgba(255,255,255,0.08);
+        }
+        .toggle-switch.active { background: rgba(255,255,255,0.4); border-color: rgba(255,255,255,0.5); }
+        .toggle-knob {
+            width: 18px; height: 18px; background: #fff; border-radius: 50%;
+            position: absolute; top: 2px; left: 2px;
+            transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        .toggle-switch.active .toggle-knob { transform: translateX(20px); }
+
+        /* Onboarding Styles */
+        #onboarding-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('images/Wallpaper3.jpg') center/cover no-repeat;
+            z-index: 999999; display: none; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        #onboarding-overlay:not(.hidden) {
+            display: flex;
+        }
+        #onboarding-overlay::before {
+            content: '';
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+        }
+        #onboarding-overlay.hidden {
+            opacity: 0; visibility: hidden; pointer-events: none;
+        }
+        .onboarding-card {
+            background: rgba(255,255,255,0.1); backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 24px;
+            padding: 40px; max-width: 500px; width: 90%;
+            text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            position: relative; z-index: 10;
+        }
+        .onboarding-step { display: none; }
+        .onboarding-step.active { display: block; }
+        .onboarding-title {
+            font-size: 28px; font-weight: 700; color: #fff; margin-bottom: 12px;
+        }
+        .onboarding-subtitle {
+            font-size: 16px; color: rgba(255,255,255,0.7); margin-bottom: 32px;
+        }
+        .onboarding-input {
+            width: 100%; padding: 16px 20px; border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 12px; background: rgba(255,255,255,0.05);
+            color: #fff; font-size: 16px; font-family: inherit;
+            outline: none; transition: all 0.3s; margin-bottom: 24px;
+        }
+        .onboarding-input:focus {
+            border-color: #7c3aed; background: rgba(255,255,255,0.08);
+        }
+        .onboarding-input::placeholder { color: rgba(255,255,255,0.4); }
+        .onboarding-btn {
+            padding: 14px 32px; border: none; border-radius: 12px;
+            background: linear-gradient(135deg, #ffffff 0%, #e0e0e0 100%);
+            color: #1a1a2e; font-size: 16px; font-weight: 600; cursor: pointer;
+            transition: all 0.3s; font-family: inherit;
+            opacity: 0.5; pointer-events: none;
+        }
+        .onboarding-btn.ready {
+            opacity: 1; pointer-events: auto;
+        }
+        .onboarding-btn:hover {
+            transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255,255,255,0.4);
+        }
+        .background-options {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+            margin-bottom: 24px;
+        }
+        .bg-option {
+            height: 100px; border-radius: 16px; border: 3px solid rgba(255,255,255,0.1);
+            background-size: cover; background-position: center; cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1); position: relative; overflow: hidden;
+            transform: scale(0.9); opacity: 0.6;
+        }
+        .bg-option:hover { 
+            transform: scale(1.05); 
+            border-color: rgba(255,255,255,0.4); 
+            opacity: 0.8;
+        }
+        .bg-option.selected { 
+            border-color: #ffffff; 
+            box-shadow: 0 0 30px rgba(255,255,255,0.6); 
+            transform: scale(1.1);
+            opacity: 1;
+        }
+        .bg-option.upload {
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,0.05); border: 3px dashed rgba(255,255,255,0.2);
+        }
+        .bg-option.upload:hover { border-color: #ffffff; background: rgba(255,255,255,0.15); }
+        .bg-option.upload i { font-size: 28px; color: rgba(255,255,255,0.5); transition: all 0.3s; }
+        .bg-option.upload:hover i { color: #ffffff; transform: scale(1.2); }
+        .upload-input { display: none; }
+        .greeting-text {
+            font-size: 36px; font-weight: 700; color: #fff; margin-bottom: 16px;
+            animation: fadeInUp 0.6s ease;
+        }
+        .greeting-subtitle {
+            font-size: 18px; color: rgba(255,255,255,0.7); margin-bottom: 32px;
+            animation: fadeInUp 0.6s ease 0.2s both;
+        }
+        .onboarding-step {
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .onboarding-title {
+            font-size: 32px; font-weight: 700; color: #fff; margin-bottom: 12px;
+            animation: fadeInUp 0.6s ease;
+        }
+        .onboarding-subtitle {
+            font-size: 16px; color: rgba(255,255,255,0.7); margin-bottom: 32px;
+            animation: fadeInUp 0.6s ease 0.2s both;
+        }
+        .onboarding-input {
+            width: 100%; padding: 16px 20px; border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 12px; background: rgba(255,255,255,0.05);
+            color: #fff; font-size: 16px; font-family: inherit;
+            outline: none; transition: all 0.3s; margin-bottom: 24px;
+            animation: fadeInUp 0.6s ease 0.4s both;
+        }
+        .onboarding-input:focus {
+            border-color: #ffffff; background: rgba(255,255,255,0.08);
+            box-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+        .onboarding-input::placeholder { color: rgba(255,255,255,0.4); }
+        .validation-error {
+            color: #ff4444; font-size: 14px; margin-top: -16px; margin-bottom: 20px;
+            animation: shake 0.5s ease;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Onboarding Overlay -->
+    <div id="onboarding-overlay" class="hidden">
+        <div class="onboarding-card">
+            <!-- Step 1: Name -->
+            <div class="onboarding-step active" data-step="1">
+                <h1 class="onboarding-title">Welcome to Cloud</h1>
+                <p class="onboarding-subtitle">Let's get you set up. What's your name?</p>
+                <input type="text" class="onboarding-input" id="name-input" placeholder="Enter your name..." maxlength="30">
+                <div id="name-error" class="validation-error" style="display: none;">Please enter your name</div>
+                <button class="onboarding-btn" id="name-continue-btn" onclick="nextStep()">Continue</button>
+            </div>
+            
+            <!-- Step 2: Greeting & Background -->
+            <div class="onboarding-step" data-step="2">
+                <h1 class="greeting-text" id="greeting-text">Hi!</h1>
+                <p class="greeting-subtitle">Choose your background style</p>
+                <div class="background-options">
+                    <div class="bg-option" data-bg="wallpaper1" style="background-image: url('images/Wallpaper1.png');"></div>
+                    <div class="bg-option" data-bg="wallpaper2" style="background-image: url('images/Wallpaper2.png');"></div>
+                    <div class="bg-option" data-bg="wallpaper3" style="background-image: url('images/Wallpaper3.jpg');"></div>
+                    <div class="bg-option" data-bg="wallpaper4" style="background-image: url('images/Wallpaper4.jpg');"></div>
+                    <div class="bg-option upload" onclick="document.getElementById('upload-input').click()">
+                        <i class="fas fa-upload"></i>
+                        <input type="file" class="upload-input" id="upload-input" accept="image/*">
+                    </div>
+                </div>
+                <div id="bg-error" class="validation-error" style="display: none;">Please select a background</div>
+                <button class="onboarding-btn" id="finish-btn" onclick="finishOnboarding()">Get Started</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="clock">
+        <div class="time" id="timeDisplay">00:00</div>
+        <div class="date" id="dateDisplay">Loading…</div>
+    </div>
+
+    <div id="desktop">
+        <div id="window-container"></div>
+        <div id="dock">
+            <div class="dock-center">
+                <button class="dock-btn search-btn" data-window="search" data-url="Ironwood High.html" data-tooltip="Search">
+                    <i class="fas fa-globe"></i>
+                </button>
+                <button class="dock-btn resources-btn" data-window="resources" data-url="Oakridge High.html" data-tooltip="Games">
+                    <i class="fas fa-gamepad"></i>
+                </button>
+                <button class="dock-btn study-tools-btn" data-window="study-tools" data-url="Westbrook Academy.html" data-tooltip="Apps">
+                    <i class="fas fa-th"></i>
+                </button>
+                <button class="dock-btn ai-btn" data-window="ai" data-url="Summit Valley High.html" data-tooltip="AI">
+                    <i class="fas fa-robot"></i>
+                </button>
+                <button class="dock-btn movies-btn" data-window="movies" data-url="https://aether.cx/" data-tooltip="Movies">
+                    <i class="fas fa-film"></i>
+                </button>
+            </div>
+            <div class="dock-settings">
+                <button class="dock-btn settings-btn" data-window="settings" data-tooltip="Settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WALLPAPERS = {
+            'wallpaper1': { label: 'Wallpaper 1', img: 'images/Wallpaper1.png' },
+            'wallpaper2': { label: 'Wallpaper 2', img: 'images/Wallpaper2.png' },
+            'wallpaper3': { label: 'Wallpaper 3', img: 'images/Wallpaper3.jpg' },
+            'wallpaper4': { label: 'Wallpaper 4', img: 'images/Wallpaper4.jpg' }
+        };
+
+        const CLOAK_PRESETS = {
+            'Google Docs': { title: 'Google Docs', icon: 'https://ssl.gstatic.com/docs/doclist/images/favicon.ico' },
+            'Google': { title: 'Google', icon: 'https://www.google.com/favicon.ico' },
+            'IXL': { title: 'IXL | Math, Language Arts, Science, Social Studies, and Spanish', icon: 'https://www.ixl.com/favicon.ico' },
+            'YouTube': { title: 'YouTube', icon: 'https://www.youtube.com/favicon.ico' }
+        };
+
+        const DEFAULT_CLOAK = 'IXL';
+
+        let currentBgMode = localStorage.getItem('bgPreset') || 'wallpaper3';
+        let clockFormat = localStorage.getItem('nova-clock-format') || '12';
+        let panicEnabled = localStorage.getItem('nova_panic_enabled') === 'true' ? true : false;
+        let panicKey = localStorage.getItem('nova_panic_key') || 'p';
+        let userName = localStorage.getItem('userName') || '';
+        let customBackground = localStorage.getItem('customBackground') || '';
+        let hasCompletedOnboarding = localStorage.getItem('hasCompletedOnboarding') === 'true';
+        let autoCloakEnabled = localStorage.getItem('autoCloakEnabled') === 'false' ? false : true; // Default to true
+        let antiLeaveEnabled = localStorage.getItem('antiLeaveEnabled') !== 'false'; // Default to true
+        let antiLeaveHandler = null;
+
+        // Onboarding
+        let currentStep = 1;
+        let selectedBackground = null; // Changed from default to null to force selection
+
+        function showStep(step) {
+            document.querySelectorAll('.onboarding-step').forEach(s => s.classList.remove('active'));
+            const nextStepEl = document.querySelector(`.onboarding-step[data-step="${step}"]`);
+            nextStepEl.classList.add('active');
+            currentStep = step;
+            
+            // Make sure overlay is visible when showing step 1
+            if (step === 1) {
+                document.getElementById('onboarding-overlay').classList.remove('hidden');
+            }
+        }
+
+        function nextStep() {
+            const nameInput = document.getElementById('name-input');
+            const name = nameInput.value.trim();
+            const nameError = document.getElementById('name-error');
+            
+            if (name === '') {
+                nameError.style.display = 'block';
+                nameInput.style.borderColor = '#ff4444';
+                setTimeout(() => {
+                    nameInput.style.borderColor = 'rgba(255,255,255,0.1)';
+                    nameError.style.display = 'none';
+                }, 2000);
+                return;
+            }
+            
+            userName = name;
+            localStorage.setItem('userName', userName);
+            
+            document.getElementById('greeting-text').textContent = `Hi, ${userName}!`;
+            showStep(2);
+            
+            // Reset button state for step 2
+            document.getElementById('finish-btn').classList.remove('ready');
+        }
+
+        function finishOnboarding() {
+            if (!selectedBackground) {
+                const bgError = document.getElementById('bg-error');
+                bgError.style.display = 'block';
+                setTimeout(() => {
+                    bgError.style.display = 'none';
+                }, 2000);
+                return;
+            }
+            
+            if (selectedBackground.startsWith('custom_')) {
+                currentBgMode = 'custom';
+            } else {
+                currentBgMode = selectedBackground;
+            }
+            
+            localStorage.setItem('bgPreset', currentBgMode);
+            localStorage.setItem('hasCompletedOnboarding', 'true');
+            
+            // Hide onboarding with animation
+            document.getElementById('onboarding-overlay').classList.add('hidden');
+            
+            // Apply the selected background
+            setBackground(currentBgMode);
+            
+            console.log('Onboarding completed for:', userName, 'with background:', currentBgMode);
+        }
+
+        function skipOnboarding() {
+            console.log('Skipping onboarding, applying background:', currentBgMode);
+            document.getElementById('onboarding-overlay').classList.add('hidden');
+            setBackground(currentBgMode);
+        }
+
+        function resetOnboarding() {
+            localStorage.removeItem('hasCompletedOnboarding');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('bgPreset');
+            localStorage.removeItem('autoCloakEnabled');
+            localStorage.removeItem('antiLeaveEnabled');
+            localStorage.removeItem('isMainTab');
+            localStorage.removeItem('mainTabSettings');
+            location.reload();
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const customBgId = 'custom_' + Date.now();
+                    customBackground = e.target.result;
+                    localStorage.setItem('customBackground', customBackground);
+                    
+                    // Add custom background to WALLPAPERS
+                    WALLPAPERS[customBgId] = {
+                        label: 'Custom',
+                        img: customBackground
+                    };
+                    
+                    selectedBackground = customBgId;
+                    
+                    // Update UI to show selected
+                    document.querySelectorAll('.bg-option').forEach(opt => opt.classList.remove('selected'));
+                    event.target.closest('.bg-option').classList.add('selected');
+                    
+                    // Enable finish button
+                    document.getElementById('finish-btn').classList.add('ready');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function setupOnboarding() {
+            console.log('Setting up onboarding, hasCompletedOnboarding:', hasCompletedOnboarding);
+            
+            // Setup name input validation
+            const nameInput = document.getElementById('name-input');
+            const nameContinueBtn = document.getElementById('name-continue-btn');
+            
+            nameInput.addEventListener('input', function() {
+                if (this.value.trim().length > 0) {
+                    nameContinueBtn.classList.add('ready');
+                } else {
+                    nameContinueBtn.classList.remove('ready');
+                }
+            });
+            
+            // Setup background selection
+            document.querySelectorAll('.bg-option[data-bg]').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.bg-option').forEach(opt => opt.classList.remove('selected'));
+                    this.classList.add('selected');
+                    selectedBackground = this.dataset.bg;
+                    
+                    // Enable finish button
+                    document.getElementById('finish-btn').classList.add('ready');
+                });
+            });
+            
+            // Setup file upload
+            document.getElementById('upload-input').addEventListener('change', handleFileUpload);
+            
+            // Setup name input enter key
+            nameInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && this.value.trim().length > 0) nextStep();
+            });
+            
+            // Check if already completed onboarding
+            if (hasCompletedOnboarding) {
+                console.log('Skipping onboarding - already completed');
+                skipOnboarding();
+            } else {
+                console.log('Showing onboarding - first time');
+                // Show the overlay
+                document.getElementById('onboarding-overlay').classList.remove('hidden');
+                
+                // Add custom background if exists
+                if (customBackground) {
+                    const customBgId = 'custom';
+                    WALLPAPERS[customBgId] = {
+                        label: 'Custom',
+                        img: customBackground
+                    };
+                }
+                showStep(1);
+            }
+        }
+
+        // Window manager
+        const windows = {};
+        let windowZIndex = 10;
+        const container = document.getElementById('window-container');
+
+        function bringToFront(id) {
+            const win = windows[id];
+            if (!win) return;
+            win.element.style.zIndex = ++windowZIndex;
+            win.element.classList.add('active');
+            Object.keys(windows).forEach(k => {
+                if (k !== id) windows[k].element.classList.remove('active');
+            });
+            updateDockIndicators();
+        }
+
+        function updateDockIndicators() {
+            document.querySelectorAll('.dock-btn').forEach(btn => {
+                const id = btn.dataset.window;
+                btn.classList.remove('window-open', 'minimized', 'active');
+                const win = windows[id];
+                if (win) {
+                    btn.classList.add('window-open');
+                    if (win.element.classList.contains('minimized')) btn.classList.add('minimized');
+                    if (win.element.classList.contains('active')) btn.classList.add('active');
+                }
+            });
+        }
+
+        function createWindow(id, title, icon, content, isIframe) {
+            if (windows[id]) {
+                const win = windows[id];
+                if (win.element.classList.contains('minimized')) win.element.classList.remove('minimized');
+                bringToFront(id);
+                return win;
+            }
+            const defaultWidth = 600, defaultHeight = 400;
+            const left = 80 + Math.random() * 100, top = 60 + Math.random() * 100;
+            const el = document.createElement('div');
+            el.className = 'os-window';
+            el.style.width = defaultWidth + 'px';
+            el.style.height = defaultHeight + 'px';
+            el.style.left = left + 'px';
+            el.style.top = top + 'px';
+            el.style.zIndex = ++windowZIndex;
+            el.dataset.windowId = id;
+            if (['resources', 'study-tools', 'ai', 'movies', 'search', 'settings'].includes(id)) {
+                el.style.background = 'transparent';
+                el.style.backdropFilter = 'none';
+                el.style.borderColor = 'rgba(255,255,255,0.05)';
+            }
+            const titlebar = document.createElement('div');
+            titlebar.className = 'titlebar';
+            const titleDiv = document.createElement('div');
+            titleDiv.className = 'title';
+            titleDiv.innerHTML = '<i class="' + icon + '"></i><span>' + title + '</span>';
+            const controls = document.createElement('div');
+            controls.className = 'controls';
+            const minBtn = document.createElement('button');
+            minBtn.className = 'min';
+            minBtn.innerHTML = '<i class="fas fa-minus"></i>';
+            minBtn.title = 'Minimize';
+            minBtn.addEventListener('click', function(e) { e.stopPropagation(); minimizeWindow(id); });
+            const fullscreenBtn = document.createElement('button');
+            fullscreenBtn.className = 'fullscreen';
+            fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i>';
+            fullscreenBtn.title = 'Fullscreen';
+            fullscreenBtn.addEventListener('click', function(e) { e.stopPropagation(); toggleFullscreen(id); });
+            const closeBtn = document.createElement('button');
+            closeBtn.className = 'close';
+            closeBtn.innerHTML = '<i class="fas fa-times"></i>';
+            closeBtn.title = 'Close';
+            closeBtn.addEventListener('click', function(e) { e.stopPropagation(); closeWindow(id); });
+            controls.appendChild(minBtn);
+            controls.appendChild(fullscreenBtn);
+            controls.appendChild(closeBtn);
+            titlebar.appendChild(titleDiv);
+            titlebar.appendChild(controls);
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'window-content';
+            const loading = document.createElement('div');
+            loading.className = 'loading-overlay';
+            const spinner = document.createElement('div');
+            spinner.className = 'spinner';
+            loading.appendChild(spinner);
+            contentDiv.appendChild(loading);
+            if (isIframe) {
+                const iframeEl = document.createElement('iframe');
+                // For local files, use the relative path directly
+                // For external URLs, use as-is
+                let iframeUrl = content;
+                if (!content.startsWith('http')) {
+                    // It's a local file, construct the path relative to current directory
+                    iframeUrl = content;
+                }
+                console.log('Loading iframe with URL:', iframeUrl);
+                iframeEl.src = iframeUrl;
+                iframeEl.style.width = '100%';
+                iframeEl.style.height = '100%';
+                iframeEl.style.border = 'none';
+                iframeEl.style.background = 'transparent';
+                // Try without sandbox first
+                contentDiv.appendChild(iframeEl);
+                
+                // Hide loading immediately since iframes might not trigger load events properly
+                setTimeout(() => {
+                    loading.classList.add('hidden');
+                }, 1000);
+                
+                iframeEl.addEventListener('load', function() {
+                    console.log('Iframe loaded successfully:', iframeUrl);
+                    loading.classList.add('hidden');
+                });
+            } else {
+                const innerDiv = document.createElement('div');
+                innerDiv.className = 'inner-html';
+                innerDiv.innerHTML = content;
+                contentDiv.appendChild(innerDiv);
+                loading.classList.add('hidden');
+            }
+            el.appendChild(titlebar);
+            el.appendChild(contentDiv);
+            container.appendChild(el);
+            const winObj = {
+                id, element: el, titlebar, contentDiv,
+                isIframe, content, loading,
+                minimized: false, maximized: false, prevRect: null
+            };
+            windows[id] = winObj;
+            let isDragging = false, offsetX, offsetY;
+            titlebar.addEventListener('mousedown', function(e) {
+                if (e.button !== 0) return;
+                if (e.target.closest('button')) return;
+                isDragging = true;
+                const rect = el.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                bringToFront(id);
+            });
+            document.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                let newLeft = e.clientX - offsetX;
+                let newTop = e.clientY - offsetY;
+                if (newTop < 0) newTop = 0;
+                if (newLeft < 0) newLeft = 0;
+                if (newTop + el.offsetHeight > window.innerHeight - 80) newTop = window.innerHeight - 80 - el.offsetHeight;
+                if (newLeft + el.offsetWidth > window.innerWidth) newLeft = window.innerWidth - el.offsetWidth;
+                el.style.left = newLeft + 'px';
+                el.style.top = newTop + 'px';
+            });
+            document.addEventListener('mouseup', function() { isDragging = false; });
+            el.addEventListener('mousedown', function() { bringToFront(id); });
+            bringToFront(id);
+            updateDockIndicators();
+            return winObj;
+        }
+
+        function closeWindow(id) {
+            const win = windows[id];
+            if (!win) return;
+            win.element.remove();
+            delete windows[id];
+            updateDockIndicators();
+        }
+
+        function minimizeWindow(id) {
+            const win = windows[id];
+            if (!win) return;
+            win.element.classList.toggle('minimized');
+            win.minimized = !win.minimized;
+            if (win.minimized) win.element.classList.remove('active');
+            else bringToFront(id);
+            updateDockIndicators();
+        }
+
+        function openWindowForDock(btn) {
+            const id = btn.dataset.window;
+            const url = btn.dataset.url;
+            let icon, title, content, isIframe = false;
+            if (id === 'settings') { openSettings(); return; }
+            switch (id) {
+                case 'search':
+                    isIframe = true;
+                    content = url || 'Ironwood High.html';
+                    icon = 'fas fa-search';
+                    title = 'Cloud';
+                    break;
+                case 'movies':
+                    // Open movies in search interface
+                    const moviesUrl = 'https://aether.cx/';
+                    const searchWindowId = 'search';
+                    if (windows[searchWindowId]) {
+                        closeWindow(searchWindowId);
+                    }
+                    createWindow(searchWindowId, 'Search', 'fas fa-globe', 'Ironwood High.html', true);
+                    setTimeout(() => {
+                        const searchFrame = document.querySelector(`[data-window-id="${searchWindowId}"] iframe`);
+                        if (searchFrame && searchFrame.contentWindow) {
+                            searchFrame.contentWindow.postMessage({ type: 'navigate', url: moviesUrl }, '*');
+                        }
+                    }, 500);
+                    bringToFront(searchWindowId);
+                    return;
+                case 'resources':
+                    isIframe = true;
+                    content = url || 'Oakridge High.html';
+                    icon = 'fas fa-gamepad';
+                    title = 'Games';
+                    break;
+                case 'study-tools':
+                    isIframe = true;
+                    content = url || 'Westbrook Academy.html';
+                    icon = 'fas fa-th';
+                    title = 'Apps';
+                    break;
+                case 'ai':
+                    isIframe = true;
+                    content = url || 'Summit Valley High.html';
+                    icon = 'fas fa-robot';
+                    title = 'AI';
+                    break;
+                default:
+                    isIframe = true;
+                    content = url || 'about:blank';
+                    icon = 'fas fa-file';
+                    title = 'App';
+            }
+            console.log('Opening window for:', id, 'with content:', content);
+            createWindow(id, title, icon, content, isIframe);
+            bringToFront(id);
+        }
+
+        // Background
+        function setBackground(mode) {
+            if (mode === 'custom' && customBackground) {
+                currentBgMode = 'custom';
+                localStorage.setItem('bgPreset', 'custom');
+                document.body.style.backgroundImage = `url('${customBackground}')`;
+                document.body.style.backgroundSize = 'cover';
+                document.body.style.backgroundPosition = 'center';
+                document.body.style.backgroundRepeat = 'no-repeat';
+                document.body.style.backgroundAttachment = 'fixed';
+                document.body.style.backgroundColor = 'transparent';
+                return;
+            }
+            
+            if (!WALLPAPERS[mode]) return;
+            currentBgMode = mode;
+            localStorage.setItem('bgPreset', mode);
+            const img = WALLPAPERS[mode].img;
+            if (img) {
+                document.body.style.backgroundImage = `url('${img}')`;
+                document.body.style.backgroundSize = 'cover';
+                document.body.style.backgroundPosition = 'center';
+                document.body.style.backgroundRepeat = 'no-repeat';
+                document.body.style.backgroundAttachment = 'fixed';
+                document.body.style.backgroundColor = 'transparent';
+            } else {
+                document.body.style.backgroundImage = 'none';
+                document.body.style.backgroundColor = '#000';
+            }
+            const settingsWin = windows['settings'];
+            if (settingsWin) {
+                const btns = settingsWin.element.querySelectorAll('.bg-preset-btn');
+                btns.forEach(btn => btn.classList.toggle('active', btn.dataset.bg === mode));
+            }
+        }
+
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            let timeStr;
+            if (clockFormat === '12') {
+                const ampm = hours >= 12 ? 'PM' : 'AM';
+                hours = hours % 12 || 12;
+                timeStr = hours + ':' + minutes + ' ' + ampm;
+            } else {
+                timeStr = String(hours).padStart(2, '0') + ':' + minutes;
+            }
+            document.getElementById('timeDisplay').textContent = timeStr;
+            const opts = { weekday: 'long', month: 'long', day: 'numeric' };
+            document.getElementById('dateDisplay').textContent = now.toLocaleDateString('en-US', opts);
+        }
+
+        function applyClockFormat(format) {
+            clockFormat = format;
+            localStorage.setItem('nova-clock-format', format);
+            updateClock();
+        }
+
+        // Cloaking
+        function applyCloak(title, iconUrl) {
+            if (title && title.trim() !== '') {
+                document.title = title.trim();
+                localStorage.setItem('cloakTitle', title.trim());
+            } else {
+                document.title = 'Cloud';
+                localStorage.removeItem('cloakTitle');
+            }
+            let link = document.querySelector('link[rel="icon"]');
+            if (iconUrl && iconUrl.trim() !== '') {
+                const url = iconUrl.trim();
+                if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+                const separator = url.includes('?') ? '&' : '?';
+                link.href = url + separator + 'v=' + Date.now();
+                localStorage.setItem('cloakIcon', url);
+            } else {
+                if (link) link.remove();
+                localStorage.removeItem('cloakIcon');
+                const defaultLink = document.createElement('link');
+                defaultLink.rel = 'icon';
+                defaultLink.href = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🚀</text></svg>';
+                document.head.appendChild(defaultLink);
+            }
+            
+            // Store current page info for auto-cloak
+            if (autoCloakEnabled) {
+                localStorage.setItem('originalTitle', title);
+                localStorage.setItem('originalIcon', iconUrl);
+            }
+        }
+
+        function initCloak() {
+            const savedTitle = localStorage.getItem('cloakTitle');
+            const savedIcon = localStorage.getItem('cloakIcon');
+            if (savedTitle && savedIcon) { applyCloak(savedTitle, savedIcon); return; }
+            const defaultPreset = CLOAK_PRESETS[DEFAULT_CLOAK];
+            if (defaultPreset) applyCloak(defaultPreset.title, defaultPreset.icon);
+        }
+
+        function toggleFullscreen(id) {
+            const win = windows[id];
+            if (!win) return;
+            
+            const el = win.element;
+            const isFullscreen = el.classList.toggle('fullscreen');
+            const fullscreenBtn = el.querySelector('.fullscreen');
+            
+            if (isFullscreen) {
+                // Save original position and size
+                el.dataset.originalLeft = el.style.left;
+                el.dataset.originalTop = el.style.top;
+                el.dataset.originalWidth = el.style.width;
+                el.dataset.originalHeight = el.style.height;
+                
+                // Make fullscreen
+                el.style.left = '0';
+                el.style.top = '0';
+                el.style.width = '100%';
+                el.style.height = '100%';
+                el.style.borderRadius = '0';
+                
+                // Change icon to compress
+                if (fullscreenBtn) {
+                    fullscreenBtn.innerHTML = '<i class="fas fa-compress"></i>';
+                }
+            } else {
+                // Restore original position and size
+                el.style.left = el.dataset.originalLeft || '100px';
+                el.style.top = el.dataset.originalTop || '100px';
+                el.style.width = el.dataset.originalWidth || '800px';
+                el.style.height = el.dataset.originalHeight || '600px';
+                el.style.borderRadius = '12px';
+                
+                // Change icon back to expand
+                if (fullscreenBtn) {
+                    fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i>';
+                }
+            }
+        }
+
+        function openNewTab() {
+            // Close all open windows before opening new tab
+            Object.keys(windows).forEach(id => {
+                closeWindow(id);
+            });
+            
+            // Disable anti-leave on main tab to allow redirect
+            if (antiLeaveHandler) {
+                window.removeEventListener('beforeunload', antiLeaveHandler);
+                antiLeaveHandler = null;
+            }
+            antiLeaveEnabled = false;
+            
+            // Mark this as the main tab and store settings (keep antiLeaveEnabled as true for the cloned tab)
+            localStorage.setItem('isMainTab', 'true');
+            localStorage.setItem('mainTabSettings', JSON.stringify({
+                userName: userName,
+                currentBgMode: currentBgMode,
+                customBackground: customBackground,
+                clockFormat: clockFormat,
+                panicEnabled: panicEnabled,
+                panicKey: panicKey,
+                autoCloakEnabled: autoCloakEnabled,
+                antiLeaveEnabled: true  // Always save as true for the cloned tab
+            }));
+            
+            // Clone the current page and open in about:blank
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            
+            const newWindow = window.open('about:blank', '_blank');
+            if (newWindow) {
+                newWindow.document.write(htmlContent);
+                newWindow.document.close();
+                URL.revokeObjectURL(url);
+                
+                // Redirect main tab to actual IXL website
+                window.location.href = 'https://www.ixl.com/';
+            }
+        }
+
+        function setupAntiLeave() {
+            // Remove existing handler if any
+            if (antiLeaveHandler) {
+                window.removeEventListener('beforeunload', antiLeaveHandler);
+            }
+            
+            // Only apply anti-leave if enabled
+            if (!antiLeaveEnabled) {
+                console.log('Anti-leave not enabled, skipping setup');
+                return;
+            }
+            
+            console.log('Setting up anti-leave handler');
+            antiLeaveHandler = function(e) {
+                e.preventDefault();
+                e.returnValue = 'Are you sure you want to leave?';
+                return 'Are you sure you want to leave?';
+            };
+            
+            window.addEventListener('beforeunload', antiLeaveHandler);
+            console.log('Anti-leave handler added successfully');
+        }
+
+        function setupAutoCloak() {
+            if (!autoCloakEnabled) return;
+            
+            // Store original title/icon if not already stored
+            if (!localStorage.getItem('originalTitle')) {
+                localStorage.setItem('originalTitle', document.title);
+            }
+            if (!localStorage.getItem('originalIcon')) {
+                const link = document.querySelector('link[rel="icon"]');
+                if (link) {
+                    localStorage.setItem('originalIcon', link.href);
+                }
+            }
+            
+            // Apply IXL cloak immediately
+            const ixlPreset = CLOAK_PRESETS['IXL'];
+            if (ixlPreset) {
+                applyCloak(ixlPreset.title, ixlPreset.icon);
+            }
+            
+            // Listen for visibility changes to re-apply cloak
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden && autoCloakEnabled) {
+                    const ixlPreset = CLOAK_PRESETS['IXL'];
+                    if (ixlPreset) {
+                        applyCloak(ixlPreset.title, ixlPreset.icon);
+                    }
+                }
+            });
+        }
+
+        // Settings
+        function getSettingsHTML() {
+            const panicEnabledClass = panicEnabled ? 'active' : '';
+            const autoCloakEnabledClass = autoCloakEnabled ? 'active' : '';
+            const antiLeaveEnabledClass = antiLeaveEnabled ? 'active' : '';
+            const currentBg = currentBgMode;
+            
+            // Build background buttons including custom if exists
+            let bgOptions = Object.keys(WALLPAPERS);
+            if (customBackground && !WALLPAPERS['custom']) {
+                WALLPAPERS['custom'] = { label: 'Custom', img: customBackground };
+                bgOptions.push('custom');
+            }
+            
+            const bgButtons = bgOptions.map(key => {
+                const isActive = key === currentBg ? ' active' : '';
+                const label = WALLPAPERS[key].label;
+                const imgSrc = WALLPAPERS[key].img;
+                return `<button class="bg-preset-btn${isActive}" data-bg="${key}" style="background-image: url('${imgSrc}'); background-size: cover; background-position: center;"></button>`;
+            }).join('');
+
+            return `<div style="padding:8px 0;">
+                <div style="margin-bottom:24px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Welcome, ${userName || 'User'}</label>
+                </div>
+                <div style="margin-bottom:24px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Quick Actions</label>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                        <button onclick="openNewTab()" style="padding:10px 20px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.6);cursor:pointer;transition:all 0.2s;font-family:inherit;font-size:13px;">Open New Tab</button>
+                    </div>
+                </div>
+                <div style="margin-bottom:24px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Clock Format</label>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                        <button class="clock-format-btn" data-format="24" style="padding:8px 20px;border-radius:20px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;transition:all 0.2s;font-family:inherit;font-size:13px;">24-hour</button>
+                        <button class="clock-format-btn active" data-format="12" style="padding:8px 20px;border-radius:20px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;transition:all 0.2s;font-family:inherit;font-size:13px;">12-hour</button>
+                    </div>
+                </div>
+                <div style="margin-bottom:24px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Background</label>
+                    <div class="bg-grid">${bgButtons}</div>
+                    <div style="margin-top:10px;font-size:11px;color:rgba(255,255,255,0.25);">Click a preview to switch backgrounds.</div>
+                </div>
+                <div style="margin-bottom:24px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Tab Cloaking</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="cloak-preset" data-preset="Google Docs" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;font-family:inherit;font-size:11px;transition:all 0.2s;">Docs</button>
+                        <button class="cloak-preset" data-preset="Google" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;font-family:inherit;font-size:11px;transition:all 0.2s;">Google</button>
+                        <button class="cloak-preset" data-preset="IXL" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;font-family:inherit;font-size:11px;transition:all 0.2s;">IXL</button>
+                        <button class="cloak-preset" data-preset="YouTube" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:rgba(255,255,255,0.6);cursor:pointer;font-family:inherit;font-size:11px;transition:all 0.2s;">YouTube</button>
+                    </div>
+                    <div style="margin-top:6px;font-size:11px;color:rgba(255,255,255,0.25);">Click a button above to change the browser tab name and icon.</div>
+                </div>
+                <div style="margin-bottom:24px;border-top:1px solid rgba(255,255,255,0.06);padding-top:20px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Auto Cloak</label>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <span style="font-size:13px;color:rgba(255,255,255,0.4);">Automatically cloak to IXL when visible</span>
+                        <div class="toggle-switch ${autoCloakEnabledClass}" id="autoCloakToggle">
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,0.3);">When enabled, the tab will automatically appear as IXL when you switch to it.</div>
+                </div>
+                <div style="margin-bottom:24px;border-top:1px solid rgba(255,255,255,0.06);padding-top:20px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Anti Leave</label>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <span style="font-size:13px;color:rgba(255,255,255,0.4);">Prevent leaving the page</span>
+                        <div class="toggle-switch ${antiLeaveEnabledClass}" id="antiLeaveToggle">
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,0.3);">When enabled, prevents closing the tab or refreshing the page.</div>
+                </div>
+                <div style="margin-bottom:24px;border-top:1px solid rgba(255,255,255,0.06);padding-top:20px;">
+                    <label style="display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-bottom:8px;">Panic Button</label>
+                    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <span style="font-size:13px;color:rgba(255,255,255,0.4);">Enabled</span>
+                            <div class="toggle-switch ${panicEnabledClass}" id="panicToggle">
+                                <div class="toggle-knob"></div>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="font-size:13px;color:rgba(255,255,255,0.4);">Key:</span>
+                            <input type="text" id="panicKeyInput" value="${panicKey}" maxlength="1" style="width:40px;padding:4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#fff;text-align:center;font-family:inherit;font-size:14px;outline:none;" />
+                        </div>
+                    </div>
+                    <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,0.3);">Press <kbd style="background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;font-family:inherit;">${panicKey}</kbd> alone to go to a safe site.</div>
+                </div>
+                <div style="text-align:center;color:rgba(255,255,255,0.25);font-size:13px;padding:20px 0 8px;">Settings are saved locally.</div>
+            </div>`;
+        }
+
+        function openSettings() {
+            const id = 'settings';
+            if (windows[id]) {
+                const win = windows[id];
+                if (win.element.classList.contains('minimized')) win.element.classList.remove('minimized');
+                bringToFront(id);
+                return;
+            }
+            const win = createWindow(id, 'Settings', 'fas fa-sliders-h', getSettingsHTML(), false);
+            setTimeout(() => {
+                const winEl = win.element;
+
+                // Clock format
+                const currentFormat = localStorage.getItem('nova-clock-format') || '12';
+                winEl.querySelectorAll('.clock-format-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.format === currentFormat);
+                    btn.addEventListener('click', function() {
+                        const format = this.dataset.format;
+                        applyClockFormat(format);
+                        winEl.querySelectorAll('.clock-format-btn').forEach(b => b.classList.remove('active'));
+                        this.classList.add('active');
+                    });
+                });
+
+                // Background
+                winEl.querySelectorAll('.bg-preset-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const mode = this.dataset.bg;
+                        setBackground(mode);
+                        winEl.querySelectorAll('.bg-preset-btn').forEach(b => b.classList.remove('active'));
+                        this.classList.add('active');
+                    });
+                });
+
+                // Cloak
+                winEl.querySelectorAll('.cloak-preset').forEach(preset => {
+                    preset.addEventListener('click', function() {
+                        const presetName = this.dataset.preset;
+                        const presetData = CLOAK_PRESETS[presetName];
+                        if (presetData) applyCloak(presetData.title, presetData.icon);
+                    });
+                });
+
+                // Panic
+                const toggle = winEl.querySelector('#panicToggle');
+                const keyInput = winEl.querySelector('#panicKeyInput');
+                toggle.addEventListener('click', function() {
+                    const isActive = this.classList.toggle('active');
+                    panicEnabled = isActive;
+                    const newKey = keyInput.value.trim() || 'p';
+                    panicKey = newKey;
+                    localStorage.setItem('nova_panic_key', panicKey);
+                    localStorage.setItem('nova_panic_enabled', panicEnabled ? 'true' : 'false');
+                    const kbd = winEl.querySelector('kbd');
+                    if (kbd) kbd.textContent = panicKey;
+                });
+                keyInput.addEventListener('input', function() {
+                    let val = this.value.trim();
+                    if (val.length > 1) val = val.slice(0, 1);
+                    this.value = val;
+                    if (val === '') { val = 'p'; this.value = 'p'; }
+                    panicKey = val;
+                    localStorage.setItem('nova_panic_key', panicKey);
+                    const kbd = winEl.querySelector('kbd');
+                    if (kbd) kbd.textContent = panicKey;
+                });
+
+                // Auto Cloak
+                const autoCloakToggle = winEl.querySelector('#autoCloakToggle');
+                autoCloakToggle.addEventListener('click', function() {
+                    const isActive = this.classList.toggle('active');
+                    autoCloakEnabled = isActive;
+                    localStorage.setItem('autoCloakEnabled', autoCloakEnabled ? 'true' : 'false');
+                    
+                    if (autoCloakEnabled) {
+                        setupAutoCloak();
+                    }
+                });
+
+                // Anti Leave
+                const antiLeaveToggle = winEl.querySelector('#antiLeaveToggle');
+                // Set initial state based on current antiLeaveEnabled
+                if (antiLeaveEnabled) {
+                    antiLeaveToggle.classList.add('active');
+                } else {
+                    antiLeaveToggle.classList.remove('active');
+                }
+                antiLeaveToggle.addEventListener('click', function() {
+                    const isActive = this.classList.toggle('active');
+                    antiLeaveEnabled = isActive;
+                    localStorage.setItem('antiLeaveEnabled', antiLeaveEnabled ? 'true' : 'false');
+                    
+                    // Only update main tab state if this is actually the main tab
+                    const isMainTab = localStorage.getItem('isMainTab') === 'true';
+                    if (isMainTab) {
+                        localStorage.setItem('isMainTab', 'true');
+                    }
+                    
+                    setupAntiLeave();
+                });
+            }, 50);
+        }
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Initializing...');
+            
+            // Check if this is a cloned tab (about:blank) or main tab
+            const isMainTab = localStorage.getItem('isMainTab') === 'true';
+            console.log('Tab detection: isMainTab =', isMainTab);
+            
+            // If this is a cloned tab, restore settings and mark as not main
+            if (!isMainTab) {
+                console.log('This is a cloned tab (about:blank)');
+                const savedSettings = localStorage.getItem('mainTabSettings');
+                if (savedSettings) {
+                    try {
+                        const settings = JSON.parse(savedSettings);
+                        userName = settings.userName || '';
+                        currentBgMode = settings.currentBgMode || 'wallpaper3';
+                        customBackground = settings.customBackground || '';
+                        clockFormat = settings.clockFormat || '12';
+                        panicEnabled = settings.panicEnabled || false;
+                        panicKey = settings.panicKey || 'p';
+                        autoCloakEnabled = settings.autoCloakEnabled !== false;
+                        antiLeaveEnabled = true; // Cloned tabs always have anti-leave enabled
+                        localStorage.setItem('antiLeaveEnabled', 'true'); // Ensure localStorage is set
+                        console.log('Cloned tab: anti-leave enabled =', antiLeaveEnabled);
+                    } catch (e) {
+                        console.error('Failed to restore settings:', e);
+                    }
+                } else {
+                    // If no saved settings, still enable anti-leave for cloned tabs
+                    antiLeaveEnabled = true;
+                    localStorage.setItem('antiLeaveEnabled', 'true');
+                    console.log('No saved settings, defaulting anti-leave to true for cloned tab');
+                }
+                // Mark this as not the main tab
+                localStorage.setItem('isMainTab', 'false');
+            } else {
+                console.log('This is the main tab');
+            }
+            
+            // Setup onboarding (it will check localStorage automatically)
+            setupOnboarding();
+            
+            // Initialize clock
+            updateClock();
+            setInterval(updateClock, 1000);
+            
+            // Initialize cloak (still using IXL as default)
+            initCloak();
+            
+            // Setup auto cloak if enabled
+            if (autoCloakEnabled) {
+                setupAutoCloak();
+            }
+            
+            // Setup anti leave if enabled
+            if (antiLeaveEnabled) {
+                setupAntiLeave();
+            }
+            
+            // Setup dock buttons
+            document.querySelectorAll('.dock-btn[data-window]').forEach(btn => {
+                console.log('Setting up button:', btn.dataset.window);
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    console.log('Button clicked:', this.dataset.window);
+                    const id = this.dataset.window;
+                    if (windows[id]) {
+                        if (windows[id].element.classList.contains('minimized')) {
+                            windows[id].element.classList.remove('minimized');
+                        }
+                        bringToFront(id);
+                        return;
+                    }
+                    openWindowForDock(this);
+                });
+            });
+            
+            // Listen for game/app opening messages from iframes
+            window.addEventListener('message', function(event) {
+                console.log('Received message:', event.data);
+                if (event.data.type === 'localGame') {
+                    console.log('Opening game/app from message:', event.data.url, event.data.title);
+                    // Check if it's an app or game based on the URL or title
+                    const isApp = event.data.title && ['YouTube', 'Netflix', 'Spotify', 'GitHub', 'Snapchat', 'Discord', 'Crazy Games', 'Poki Games', 'TikTok', 'Hulu', 'Apple Music'].includes(event.data.title);
+                    
+                    if (isApp) {
+                        // Open apps in search interface
+                        const searchWindowId = 'search';
+                        if (windows[searchWindowId]) {
+                            closeWindow(searchWindowId);
+                        }
+                        createWindow(searchWindowId, 'Search', 'fas fa-globe', 'Ironwood High.html', true);
+                        setTimeout(() => {
+                            const searchFrame = document.querySelector(`[data-window-id="${searchWindowId}"] iframe`);
+                            if (searchFrame && searchFrame.contentWindow) {
+                                searchFrame.contentWindow.postMessage({ type: 'navigate', url: event.data.url }, '*');
+                            }
+                        }, 500);
+                        bringToFront(searchWindowId);
+                    } else {
+                        // Open games in their own windows - resolve relative URLs
+                        let gameUrl = event.data.url;
+                        if (!gameUrl.startsWith('http') && !gameUrl.startsWith('/')) {
+                            // Resolve relative to Schools directory
+                            gameUrl = 'Schools/' + gameUrl;
+                        }
+                        const gameWindowId = 'game-' + Date.now();
+                        createWindow(gameWindowId, event.data.title, 'fas fa-gamepad', gameUrl, true);
+                        bringToFront(gameWindowId);
+                    }
+                }
+            });
+            
+            console.log('✅ Learning OS – all buttons functional.');
+        });
+    </script>
+</body>
+</html>
